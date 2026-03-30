@@ -1,0 +1,80 @@
+---
+title: Introduction
+description: OutRay — the open-source ngrok alternative for exposing local servers to the internet.
+---
+
+OutRay is a fast, secure, and open-source tunneling solution that lets you share local servers with anyone, anywhere. Create HTTP, TCP, or UDP tunnels in seconds, bring your own domain, and collaborate with your team — all from a single CLI.
+
+<CardGroup cols={2}>
+  <Card title="Quick Start" icon="rocket" href="/getting-started/installation">
+    Install the CLI and open your first tunnel in under a minute.
+  </Card>
+  <Card title="CLI Reference" icon="terminal" href="/reference/cli">
+    Explore every command, flag, and option available in the OutRay CLI.
+  </Card>
+  <Card title="Framework Plugins" icon="plug" href="/plugins/nextjs">
+    Auto-tunnel your Next.js, Express, Vite, or NestJS dev server.
+  </Card>
+  <Card title="Self-Hosting" icon="server" href="/self-hosting/overview">
+    Deploy your own OutRay instance on your own infrastructure.
+  </Card>
+</CardGroup>
+
+## What you can do with OutRay
+
+<CardGroup cols={3}>
+  <Card title="HTTP Tunnels" icon="globe" href="/tunnels/http">
+    Expose web servers with custom subdomains and automatic TLS.
+  </Card>
+  <Card title="TCP Tunnels" icon="database" href="/tunnels/tcp">
+    Tunnel databases, game servers, or any TCP service.
+  </Card>
+  <Card title="UDP Tunnels" icon="wifi" href="/tunnels/udp">
+    Forward UDP traffic for DNS, VoIP, and TFTP.
+  </Card>
+  <Card title="Custom Domains" icon="link" href="/platform/custom-domains">
+    Bring your own domain with automatic TLS certificate provisioning.
+  </Card>
+  <Card title="Teams" icon="users" href="/platform/teams">
+    Collaborate with role-based access across multiple organizations.
+  </Card>
+  <Card title="Observability" icon="chart-bar" href="/platform/observability">
+    Monitor request traffic, view analytics, and debug tunnels live.
+  </Card>
+</CardGroup>
+
+## Get started in 3 steps
+
+<Steps>
+  <Step title="Install the CLI">
+    Install OutRay globally with npm:
+
+    ```bash
+    npm install -g outray
+    ```
+  </Step>
+  <Step title="Log in to your account">
+    Authenticate via browser — no manual token copy-paste:
+
+    ```bash
+    outray login
+    ```
+  </Step>
+  <Step title="Open your first tunnel">
+    Expose a local server running on port 3000:
+
+    ```bash
+    outray http 3000
+    ```
+
+    You'll receive a public URL like `https://your-name.tunnel.outray.app` that anyone can visit.
+  </Step>
+</Steps>
+
+## Why OutRay?
+
+- **Open source** — the entire stack is open under AGPL-3.0; inspect, fork, and self-host freely.
+- **All protocols** — HTTP, TCP, and UDP tunnels from a single tool.
+- **Developer integrations** — drop-in plugins for Next.js, Express, Vite, and NestJS.
+- **Team-ready** — organization support, role-based access, and reserved subdomains.
+- **Config-file driven** — define all your tunnels in a single `config.toml` and start them with one command.

@@ -1,0 +1,90 @@
+---
+title: "TCP tunnels"
+description: "Expose any TCP-based service — databases, SSH, game servers — through a remote port."
+---
+
+TCP tunnels forward raw TCP traffic from a remote port on OutRay's servers to a local port on your machine. Unlike HTTP tunnels, TCP tunnels work at the transport layer, so they support any protocol that runs over TCP.
+
+## Basic usage
+
+```bash
+outray tcp 5432
+```
+
+Once the tunnel is open, you'll see output like:
+
+```
+Connecting to OutRay (TCP mode)...
+Linked to your local port 5432
+✨ TCP Tunnel ready: tcp.outray.app:43210
+Remote port: 43210
+Keep this running to keep your tunnel active.
+```
+
+Anyone who connects to `tcp.outray.app:43210` will reach your local service on port `5432`.
+
+## Flags
+
+| Flag | Type | Description |
+|---|---|---|
+| `--remote-port <port>` | number | Request a specific remote port instead of a randomly assigned one. |
+| `--org <slug>` | string | Open the tunnel under a different organization without switching your active org. |
+| `--key <token>` | string | Override the auth token. Useful for CI/CD or scripted environments. |
+| `--no-logs` | boolean | Suppress per-connection log output in the terminal. |
+
+## Connecting to a TCP tunnel
+
+Once the tunnel is open, connect using the remote host and the assigned port number shown in the terminal output.
+
+<Tabs>
+  <Tab title="PostgreSQL">
+    ```bash
+    psql -h tcp.outray.app -p 43210 -U myuser -d mydb
+    ```
+  </Tab>
+  <Tab title="MySQL">
+    ```bash
+    mysql -h tcp.outray.app -P 43210 -u myuser -p mydb
+    ```
+  </Tab>
+  <Tab title="SSH">
+    ```bash
+    ssh -p 43210 user@tcp.outray.app
+    ```
+  </Tab>
+</Tabs>
+
+## Requesting a specific remote port
+
+By default, OutRay assigns a random available port. Use `--remote-port` to request a specific one:
+
+```bash
+outray tcp 5432 --remote-port 20000
+```
+
+If the requested port is already in use, the tunnel will fail with an error. Choose a different port or let OutRay assign one automatically.
+
+<Warning>
+Specific port availability is not guaranteed. If the port is taken, you'll need to pick another one or omit `--remote-port` to get a randomly assigned port.
+</Warning>
+
+## Example use cases
+
+<CardGroup cols={2}>
+  <Card title="Databases" icon="database">
+    Share a local PostgreSQL, MySQL, or Redis instance with a teammate or connect a remote app to your local dev database.
+  </Card>
+  <Card title="SSH access" icon="terminal">
+    Open a TCP tunnel on port 22 to reach a machine behind a firewall over SSH.
+  </Card>
+  <Card title="Game servers" icon="gamepad-2">
+    Expose a locally running game server so friends can connect without port forwarding.
+  </Card>
+  <Card title="Custom services" icon="plug">
+    Any TCP-based protocol — SMTP, FTP, Redis, MQTT — works through a TCP tunnel.
+  </Card>
+</CardGroup>
+
+## Stopping the tunnel
+
+Press `Ctrl+C` to stop the tunnel. All open connections are closed and the remote port is released.

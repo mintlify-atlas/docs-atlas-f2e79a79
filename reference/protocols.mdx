@@ -1,0 +1,507 @@
+---
+title: "Protocol Reference"
+description: "The WebSocket message protocol used between the OutRay client and tunnel server, including all message types and error codes."
+---
+
+The OutRay client and tunnel server communicate over a WebSocket connection using a JSON-based message protocol. Every message is a JSON object with a `type` field that identifies the message kind.
+
+Messages are serialized and deserialized using `encodeMessage` and `decodeMessage` from `@outray/core`.
+
+```typescript
+import { encodeMessage, decodeMessage } from '@outray/core';
+
+// Serialize before sending
+const raw = encodeMessage({ type: 'open_tunnel', apiKey: '...' });
+ws.send(raw);
+
+// Deserialize on receipt
+const message = decodeMessage(rawString);
+```
+
+---
+
+## Client → server messages
+
+These messages are sent from the OutRay client to the tunnel server.
+
+### `open_tunnel`
+
+Sent immediately after the WebSocket connection is opened. Requests a new tunnel and provides authentication and routing information.
+
+```typescript
+interface OpenTunnelMessage {
+  type: "open_tunnel";
+  subdomain?: string | null;
+  customDomain?: string | null;
+  apiKey?: string;
+  forceTakeover?: boolean;
+  protocol?: TunnelProtocol;      // "http" | "tcp" | "udp"
+  remotePort?: number;
+  password?: string;
+}
+```
+
+<ResponseField name="type" type="string" required>
+  Always `"open_tunnel"`.
+</ResponseField>
+
+<ResponseField name="apiKey" type="string">
+  Org-scoped authentication token. Required for custom subdomains and authenticated tunnels.
+</ResponseField>
+
+<ResponseField name="subdomain" type="string">
+  Requested subdomain (HTTP tunnels only). Omit for a randomly generated URL.
+</ResponseField>
+
+<ResponseField name="customDomain" type="string">
+  Custom fully-qualified domain name (HTTP tunnels only). Must be pre-configured in the dashboard.
+</ResponseField>
+
+<ResponseField name="protocol" type="string">
+  Tunnel protocol: `"http"`, `"tcp"`, or `"udp"`. Defaults to `"http"` if omitted.
+</ResponseField>
+
+<ResponseField name="remotePort" type="number">
+  Requested public port (TCP/UDP tunnels only). The server assigns a different port if this one is unavailable.
+</ResponseField>
+
+<ResponseField name="password" type="string">
+  HTTP Basic Auth password (HTTP tunnels only). When set, the server requires authentication before forwarding requests.
+</ResponseField>
+
+<ResponseField name="forceTakeover" type="boolean">
+  When `true`, the server forcefully reassigns the requested subdomain even if another client currently holds it. The client sets this automatically when reconnecting after a clean disconnect.
+</ResponseField>
+
+---
+
+### `response`
+
+Sent by the client in reply to a `request` message. Contains the HTTP response from the local service.
+
+```typescript
+interface TunnelResponseMessage {
+  type: "response";
+  requestId: string;
+  statusCode: number;
+  headers: Record<string, string | string[]>;
+  body?: string;  // base64 encoded
+}
+```
+
+<ResponseField name="requestId" type="string" required>
+  The request ID from the originating `request` message. Used to match responses to requests.
+</ResponseField>
+
+<ResponseField name="statusCode" type="number" required>
+  HTTP status code returned by the local service (e.g. `200`, `404`, `502`).
+</ResponseField>
+
+<ResponseField name="headers" type="object" required>
+  HTTP response headers as key/value pairs. Header values may be strings or arrays of strings.
+</ResponseField>
+
+<ResponseField name="body" type="string">
+  Response body, base64-encoded. Omitted for responses with no body.
+</ResponseField>
+
+---
+
+### `tcp_data` (client → server)
+
+Sends a chunk of TCP data from the local service back to the remote client.
+
+```typescript
+interface TCPDataMessage {
+  type: "tcp_data";
+  connectionId: string;
+  data: string;  // base64 encoded
+}
+```
+
+<ResponseField name="connectionId" type="string" required>
+  Identifies the TCP connection this data belongs to.
+</ResponseField>
+
+<ResponseField name="data" type="string" required>
+  Raw TCP bytes, base64-encoded.
+</ResponseField>
+
+---
+
+### `tcp_close` (client → server)
+
+Signals that the client has closed its end of a TCP connection.
+
+```typescript
+interface TCPCloseMessage {
+  type: "tcp_close";
+  connectionId: string;
+}
+```
+
+---
+
+### `udp_response`
+
+Sends a UDP response datagram back to the remote sender.
+
+```typescript
+interface UDPResponseMessage {
+  type: "udp_response";
+  packetId: string;
+  targetAddress: string;
+  targetPort: number;
+  data: string;  // base64 encoded
+}
+```
+
+<ResponseField name="packetId" type="string" required>
+  Correlates the response with the originating `udp_data` message.
+</ResponseField>
+
+<ResponseField name="targetAddress" type="string" required>
+  IP address of the remote UDP sender to reply to.
+</ResponseField>
+
+<ResponseField name="targetPort" type="number" required>
+  Port of the remote UDP sender to reply to.
+</ResponseField>
+
+<ResponseField name="data" type="string" required>
+  UDP response payload, base64-encoded.
+</ResponseField>
+
+---
+
+### `ws_upgrade_response`
+
+Confirms or rejects a WebSocket upgrade request from the server.
+
+```typescript
+interface WSUpgradeResponseMessage {
+  type: "ws_upgrade_response";
+  wsConnectionId: string;
+  success: boolean;
+  error?: string;
+}
+```
+
+<ResponseField name="wsConnectionId" type="string" required>
+  Matches the `wsConnectionId` from the originating `ws_upgrade` message.
+</ResponseField>
+
+<ResponseField name="success" type="boolean" required>
+  `true` if the client successfully connected to the local WebSocket service.
+</ResponseField>
+
+<ResponseField name="error" type="string">
+  Error description when `success` is `false`.
+</ResponseField>
+
+---
+
+### `ws_frame` (client → server)
+
+Relays a WebSocket frame from the local service back to the remote client.
+
+```typescript
+interface WSFrameMessage {
+  type: "ws_frame";
+  wsConnectionId: string;
+  data: string;    // base64 encoded
+  isBinary: boolean;
+}
+```
+
+---
+
+### `ws_close` (client → server)
+
+Signals that the local WebSocket connection has closed.
+
+```typescript
+interface WSCloseMessage {
+  type: "ws_close";
+  wsConnectionId: string;
+  code?: number;
+  reason?: string;
+}
+```
+
+---
+
+## Server → client messages
+
+These messages are sent from the tunnel server to the OutRay client.
+
+### `tunnel_opened`
+
+Sent by the server once the tunnel is established. Contains the public URL (HTTP) or port number (TCP/UDP) assigned to the connection.
+
+```typescript
+interface TunnelOpenedMessage {
+  type: "tunnel_opened";
+  url: string;
+  protocol?: TunnelProtocol;  // "http" | "tcp" | "udp"
+  port?: number;
+}
+```
+
+<ResponseField name="url" type="string" required>
+  The public URL assigned to the tunnel. For HTTP tunnels this is an HTTPS URL such as `https://abc123.tunnel.outray.app`. For TCP/UDP tunnels this is a placeholder URL; use `port` for the actual public port.
+</ResponseField>
+
+<ResponseField name="protocol" type="string">
+  The active tunnel protocol.
+</ResponseField>
+
+<ResponseField name="port" type="number">
+  The assigned public port for TCP/UDP tunnels.
+</ResponseField>
+
+---
+
+### `request`
+
+Forwards an HTTP request from an internet visitor to the client for local proxying.
+
+```typescript
+interface TunnelDataMessage {
+  type: "request";
+  requestId: string;
+  method: string;
+  path: string;
+  headers: Record<string, string | string[]>;
+  body?: string;  // base64 encoded
+}
+```
+
+<ResponseField name="requestId" type="string" required>
+  Unique ID for this request. Must be echoed back in the corresponding `response` message.
+</ResponseField>
+
+<ResponseField name="method" type="string" required>
+  HTTP method, e.g. `"GET"`, `"POST"`.
+</ResponseField>
+
+<ResponseField name="path" type="string" required>
+  Request path and query string, e.g. `"/api/users?page=1"`.
+</ResponseField>
+
+<ResponseField name="headers" type="object" required>
+  HTTP request headers forwarded from the visitor.
+</ResponseField>
+
+<ResponseField name="body" type="string">
+  Request body, base64-encoded. Omitted for requests with no body.
+</ResponseField>
+
+---
+
+### `tcp_connection`
+
+Notifies the client that a new remote TCP client has connected to the public port.
+
+```typescript
+interface TCPConnectionMessage {
+  type: "tcp_connection";
+  connectionId: string;
+}
+```
+
+<ResponseField name="connectionId" type="string" required>
+  Unique identifier for this TCP connection. Used to correlate subsequent `tcp_data` and `tcp_close` messages.
+</ResponseField>
+
+---
+
+### `tcp_data` (server → client)
+
+Delivers a chunk of data received from the remote TCP client.
+
+```typescript
+interface TCPIncomingDataMessage {
+  type: "tcp_data";
+  connectionId: string;
+  data: string;  // base64 encoded
+}
+```
+
+---
+
+### `tcp_close` (server → client)
+
+Signals that the remote TCP client has closed the connection.
+
+```typescript
+interface TCPIncomingCloseMessage {
+  type: "tcp_close";
+  connectionId: string;
+}
+```
+
+---
+
+### `udp_data`
+
+Delivers a UDP datagram received from an internet sender.
+
+```typescript
+interface UDPDataMessage {
+  type: "udp_data";
+  packetId: string;
+  sourceAddress: string;
+  sourcePort: number;
+  data: string;  // base64 encoded
+}
+```
+
+<ResponseField name="packetId" type="string" required>
+  Unique identifier for this datagram. Echo it back in the `udp_response` message.
+</ResponseField>
+
+<ResponseField name="sourceAddress" type="string" required>
+  IP address of the remote UDP sender.
+</ResponseField>
+
+<ResponseField name="sourcePort" type="number" required>
+  Port of the remote UDP sender.
+</ResponseField>
+
+<ResponseField name="data" type="string" required>
+  UDP payload, base64-encoded.
+</ResponseField>
+
+---
+
+### `error`
+
+Sent by the server when a request cannot be fulfilled. Fatal errors (`AUTH_FAILED`, `LIMIT_EXCEEDED`) cause the client to stop reconnecting.
+
+```typescript
+interface ErrorMessage {
+  type: "error";
+  code: string;   // one of the ErrorCode values
+  message: string;
+}
+```
+
+<ResponseField name="code" type="string" required>
+  Machine-readable error code. See [error codes](#error-codes) below.
+</ResponseField>
+
+<ResponseField name="message" type="string" required>
+  Human-readable description of the error.
+</ResponseField>
+
+---
+
+### `ws_upgrade`
+
+Sent when an internet visitor upgrades an HTTP connection to WebSocket. The client must connect to the local WebSocket service and reply with `ws_upgrade_response`.
+
+```typescript
+interface WSUpgradeMessage {
+  type: "ws_upgrade";
+  wsConnectionId: string;
+  path: string;
+  headers: Record<string, string | string[]>;
+  protocol?: string;
+}
+```
+
+<ResponseField name="wsConnectionId" type="string" required>
+  Unique ID for this WebSocket connection. Used to correlate all subsequent `ws_frame` and `ws_close` messages.
+</ResponseField>
+
+<ResponseField name="path" type="string" required>
+  The WebSocket upgrade path, e.g. `"/socket.io/"`.
+</ResponseField>
+
+<ResponseField name="headers" type="object" required>
+  HTTP headers from the upgrade request.
+</ResponseField>
+
+<ResponseField name="protocol" type="string">
+  Requested WebSocket sub-protocol, if any.
+</ResponseField>
+
+---
+
+### `ws_frame` (server → client)
+
+Relays a WebSocket frame from the internet visitor to the client, which forwards it to the local service.
+
+```typescript
+interface WSFrameMessage {
+  type: "ws_frame";
+  wsConnectionId: string;
+  data: string;    // base64 encoded
+  isBinary: boolean;
+}
+```
+
+---
+
+### `ws_close` (server → client)
+
+Signals that the internet visitor has closed the WebSocket connection.
+
+```typescript
+interface WSCloseMessage {
+  type: "ws_close";
+  wsConnectionId: string;
+  code?: number;
+  reason?: string;
+}
+```
+
+---
+
+## Message type summary
+
+| Message | Direction | Protocol | Description |
+|---------|-----------|----------|-------------|
+| `open_tunnel` | Client → Server | All | Open a new tunnel. |
+| `tunnel_opened` | Server → Client | All | Tunnel established; provides public URL or port. |
+| `request` | Server → Client | HTTP | Forward an HTTP request to the local service. |
+| `response` | Client → Server | HTTP | Return the HTTP response to the server. |
+| `tcp_connection` | Server → Client | TCP | A new remote TCP client connected. |
+| `tcp_data` | Both | TCP | Relay a chunk of TCP data. |
+| `tcp_close` | Both | TCP | Close a TCP connection. |
+| `udp_data` | Server → Client | UDP | A UDP datagram from a remote sender. |
+| `udp_response` | Client → Server | UDP | A UDP response datagram. |
+| `ws_upgrade` | Server → Client | HTTP | Visitor is upgrading to WebSocket. |
+| `ws_upgrade_response` | Client → Server | HTTP | Confirm or reject the WebSocket upgrade. |
+| `ws_frame` | Both | HTTP | Relay a WebSocket frame. |
+| `ws_close` | Both | HTTP | Close a WebSocket connection. |
+| `error` | Server → Client | All | An error occurred. |
+
+---
+
+## Error codes
+
+Error codes are defined in `packages/core/src/types.ts` and exported as `ErrorCodes`.
+
+```typescript
+export const ErrorCodes = {
+  SUBDOMAIN_IN_USE: "SUBDOMAIN_IN_USE",
+  AUTH_FAILED: "AUTH_FAILED",
+  LIMIT_EXCEEDED: "LIMIT_EXCEEDED",
+  INVALID_SUBDOMAIN: "INVALID_SUBDOMAIN",
+  CUSTOM_DOMAIN_NOT_CONFIGURED: "CUSTOM_DOMAIN_NOT_CONFIGURED",
+} as const;
+```
+
+| Code | Fatal | Description |
+|------|-------|-------------|
+| `SUBDOMAIN_IN_USE` | No | The requested subdomain is currently held by another connection. The client automatically retries with `forceTakeover: true`. |
+| `AUTH_FAILED` | Yes | The provided API key is invalid or expired. The client stops reconnecting; the user must re-authenticate. |
+| `LIMIT_EXCEEDED` | Yes | The organization has reached its concurrent tunnel limit. The client stops reconnecting. |
+| `INVALID_SUBDOMAIN` | No | The requested subdomain contains characters that are not allowed. |
+| `CUSTOM_DOMAIN_NOT_CONFIGURED` | No | The requested custom domain has not been configured in the OutRay dashboard. |
+
+<Note>
+  Fatal errors (`AUTH_FAILED`, `LIMIT_EXCEEDED`) cause `OutrayClient` to call `stop()` internally, preventing further reconnect attempts. All other errors allow the client to reconnect.
+</Note>

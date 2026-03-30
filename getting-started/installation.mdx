@@ -1,0 +1,86 @@
+---
+title: "Installation"
+description: "Install the OutRay CLI globally and get ready to expose your local services to the internet."
+---
+
+<Steps>
+  <Step title="Check prerequisites">
+    OutRay requires **Node.js 18 or higher**. Verify your Node.js version before installing:
+
+    ```bash
+    node --version
+    ```
+
+    If you need to install or upgrade Node.js, download it from [nodejs.org](https://nodejs.org/).
+  </Step>
+
+  <Step title="Install the CLI">
+    Install OutRay globally using your preferred package manager:
+
+    <CodeGroup>
+
+    ```bash npm
+    npm install -g outray
+    ```
+
+    ```bash yarn
+    yarn global add outray
+    ```
+
+    ```bash pnpm
+    pnpm add -g outray
+    ```
+
+    </CodeGroup>
+  </Step>
+
+  <Step title="Verify the installation">
+    Confirm OutRay installed correctly by checking the version:
+
+    ```bash
+    outray --version
+    ```
+
+    You should see the installed version number, for example: `outray version 0.1.9`.
+  </Step>
+</Steps>
+
+## Updating
+
+To upgrade OutRay to the latest version, run the install command again with the `@latest` tag:
+
+<CodeGroup>
+
+```bash npm
+npm install -g outray@latest
+```
+
+```bash yarn
+yarn global add outray@latest
+```
+
+```bash pnpm
+pnpm add -g outray@latest
+```
+
+</CodeGroup>
+
+## Uninstalling
+
+To remove OutRay from your system:
+
+<CodeGroup>
+
+```bash npm
+npm uninstall -g outray
+```
+
+```bash yarn
+yarn global remove outray
+```
+
+```bash pnpm
+pnpm remove -g outray
+```
+
+</CodeGroup>

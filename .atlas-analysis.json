@@ -1,0 +1,130 @@
+{
+  "projectType": "saas",
+  "projectName": "OutRay",
+  "projectDescription": "OutRay is an open-source ngrok alternative that lets developers expose local servers to the internet via HTTP, TCP, and UDP tunnels, with a dashboard, team support, and framework plugins.",
+  "theme": "luma",
+  "primaryColor": "#848484",
+  "lightColor": "#202020",
+  "darkColor": "#bdbdbd",
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": [
+              "introduction",
+              "getting-started/installation",
+              "getting-started/authentication",
+              "getting-started/your-first-tunnel"
+            ]
+          },
+          {
+            "group": "Tunnels",
+            "pages": [
+              "tunnels/http",
+              "tunnels/tcp",
+              "tunnels/udp",
+              "tunnels/config-file"
+            ]
+          },
+          {
+            "group": "Platform Features",
+            "pages": [
+              "platform/custom-domains",
+              "platform/reserved-subdomains",
+              "platform/password-protection",
+              "platform/teams",
+              "platform/observability",
+              "platform/ci-cd"
+            ]
+          },
+          {
+            "group": "Framework Plugins",
+            "pages": [
+              "plugins/nextjs",
+              "plugins/express",
+              "plugins/vite",
+              "plugins/nestjs"
+            ]
+          },
+          {
+            "group": "Self-Hosting",
+            "pages": [
+              "self-hosting/overview",
+              "self-hosting/deployment"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "Reference",
+        "groups": [
+          {
+            "group": "CLI Reference",
+            "pages": [
+              "reference/cli",
+              "reference/configuration"
+            ]
+          },
+          {
+            "group": "Core SDK",
+            "pages": [
+              "reference/sdk-overview",
+              "reference/sdk-options"
+            ]
+          },
+          {
+            "group": "Architecture",
+            "pages": [
+              "reference/architecture",
+              "reference/protocols"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "HTTP tunnels with custom subdomains and auto-TLS",
+    "TCP tunnels for databases, game servers, and arbitrary TCP services",
+    "UDP tunnels for DNS, VoIP, and TFTP traffic",
+    "Custom domain support with automatic TLS certificate provisioning",
+    "Web dashboard with traffic analytics and tunnel management",
+    "Team and organization support with role-based access control",
+    "Password-protected HTTP tunnels",
+    "Framework plugins for Next.js, Express, Vite, and NestJS",
+    "TOML-based config file for managing multiple tunnels",
+    "LAN-only mode with mDNS advertising for local network sharing",
+    "Open-source and self-hostable (AGPL-3.0)"
+  ],
+  "publicApiSurface": [
+    "outray login",
+    "outray http <port>",
+    "outray tcp <port>",
+    "outray udp <port>",
+    "outray start [--config <path>]",
+    "outray validate-config",
+    "outray switch [org]",
+    "outray whoami",
+    "outray logout",
+    "--subdomain <name>",
+    "--domain <domain>",
+    "--password <password>",
+    "--remote-port <port>",
+    "--org <slug>",
+    "--local",
+    "--local-only",
+    "--no-logs",
+    "OutrayClient (core SDK)",
+    "OutrayClientOptions",
+    "withOutray() (Next.js plugin)",
+    "outray() (Express middleware)",
+    "@outray/core",
+    "@outray/next",
+    "@outray/express",
+    "@outray/vite",
+    "@outray/nestjs"
+  ]
+}

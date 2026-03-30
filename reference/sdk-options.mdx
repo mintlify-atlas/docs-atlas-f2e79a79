@@ -1,0 +1,289 @@
+---
+title: "OutrayClient Options"
+description: "Full reference for the OutrayClientOptions interface used to configure the @outray/core tunnel client."
+---
+
+`OutrayClient` accepts a single options object in its constructor. All fields except `localPort` are optional.
+
+```typescript
+import { OutrayClient } from '@outray/core';
+
+const client = new OutrayClient(options: OutrayClientOptions);
+```
+
+---
+
+## TypeScript interface
+
+Verbatim from `packages/core/src/types.ts`:
+
+```typescript
+export interface OutrayClientOptions {
+  /** Local port to proxy requests to */
+  localPort: number;
+
+  /**
+   * Outray server WebSocket URL
+   * @default 'wss://api.outray.dev/'
+   */
+  serverUrl?: string;
+
+  /** API key for authentication */
+  apiKey?: string;
+
+  /**
+   * Subdomain to use for the tunnel URL
+   * Requires authentication
+   */
+  subdomain?: string;
+
+  /**
+   * Custom domain for the tunnel
+   * Must be configured in the Outray dashboard first
+   */
+  customDomain?: string;
+
+  /**
+   * Tunnel protocol type
+   * @default 'http'
+   */
+  protocol?: TunnelProtocol;
+
+  /** Remote port for TCP/UDP tunnels */
+  remotePort?: number;
+
+  /** Callback fired when tunnel is successfully established */
+  onTunnelReady?: (url: string, port?: number) => void;
+
+  /** Callback fired when tunnel encounters an error */
+  onError?: (error: Error, code?: string) => void;
+
+  /** Callback fired when tunnel is closed */
+  onClose?: (reason?: string) => void;
+
+  /** Callback fired when attempting to reconnect */
+  onReconnecting?: (attempt: number, delay: number) => void;
+
+  /** Callback fired for each proxied request (HTTP only) */
+  onRequest?: (info: RequestInfo) => void;
+}
+
+export interface RequestInfo {
+  method: string;
+  path: string;
+  statusCode: number;
+  duration: number;
+  error?: string;
+}
+
+export type TunnelProtocol = "http" | "tcp" | "udp";
+```
+
+---
+
+## Connection options
+
+<ParamField path="localPort" type="number" required>
+  The local port that OutRay forwards incoming traffic to. Must be an integer between 1 and 65535.
+
+  ```typescript
+  localPort: 3000
+  ```
+</ParamField>
+
+<ParamField path="serverUrl" type="string" default="wss://api.outray.dev/">
+  WebSocket URL of the OutRay tunnel server. Must use the `ws://` or `wss://` scheme. Override this when connecting to a self-hosted OutRay server.
+
+  ```typescript
+  serverUrl: 'wss://api.outray.dev/'
+  ```
+</ParamField>
+
+<ParamField path="apiKey" type="string">
+  API key used to authenticate with the OutRay server. Without a key the server issues an anonymous, unauthenticated tunnel with a randomly generated URL and no subdomain control.
+
+  ```typescript
+  apiKey: process.env.OUTRAY_API_KEY
+  ```
+</ParamField>
+
+---
+
+## Tunnel options
+
+<ParamField path="protocol" type="string" default="http">
+  The tunnel protocol. One of `"http"`, `"tcp"`, or `"udp"`.
+
+  ```typescript
+  protocol: 'tcp'
+  ```
+</ParamField>
+
+<ParamField path="subdomain" type="string">
+  Request a specific subdomain for the tunnel URL. Requires authentication. If the subdomain is taken when reconnecting, the client automatically attempts a takeover.
+
+  ```typescript
+  subdomain: 'my-app'
+  // → https://my-app.tunnel.outray.app
+  ```
+</ParamField>
+
+<ParamField path="customDomain" type="string">
+  Use a fully-qualified custom domain instead of a generated subdomain URL. The domain must be set up in the OutRay dashboard and DNS must point to the OutRay server before traffic can be served.
+
+  ```typescript
+  customDomain: 'app.example.com'
+  ```
+</ParamField>
+
+<ParamField path="remotePort" type="number">
+  Request a specific public port for TCP or UDP tunnels. If the port is unavailable the server assigns a different one.
+
+  ```typescript
+  remotePort: 20000
+  ```
+</ParamField>
+
+---
+
+## Callbacks
+
+### `onTunnelReady`
+
+```typescript
+onTunnelReady?: (url: string, port?: number) => void
+```
+
+Called once when the tunnel is successfully established (or re-established after a reconnect). `url` is the public HTTPS URL for HTTP tunnels. For TCP/UDP tunnels `port` contains the assigned public port number.
+
+```typescript
+onTunnelReady: (url, port) => {
+  if (port) {
+    console.log(`TCP tunnel open on port ${port}`);
+  } else {
+    console.log(`HTTP tunnel ready at ${url}`);
+  }
+}
+```
+
+---
+
+### `onError`
+
+```typescript
+onError?: (error: Error, code?: string) => void
+```
+
+Called when the tunnel encounters an error. `code` is one of the [error codes](/reference/protocols#error-codes) when the error originates from the OutRay server, or `undefined` for network-level errors.
+
+<Note>
+  When `code` is `AUTH_FAILED` or `LIMIT_EXCEEDED` the client stops reconnecting automatically. All other errors trigger a reconnect with exponential backoff.
+</Note>
+
+```typescript
+onError: (error, code) => {
+  switch (code) {
+    case 'AUTH_FAILED':
+      console.error('Invalid API key');
+      break;
+    case 'SUBDOMAIN_IN_USE':
+      console.warn('Subdomain conflict – attempting takeover');
+      break;
+    default:
+      console.error(error.message);
+  }
+}
+```
+
+---
+
+### `onClose`
+
+```typescript
+onClose?: (reason?: string) => void
+```
+
+Called when the tunnel is closed cleanly (for example, when `client.stop()` is called or the server sends a `"Tunnel stopped by user"` close frame). Not called on error-induced disconnects — those trigger `onError` followed by `onReconnecting`.
+
+```typescript
+onClose: (reason) => {
+  console.log(`Tunnel closed: ${reason ?? 'no reason given'}`);
+}
+```
+
+---
+
+### `onReconnecting`
+
+```typescript
+onReconnecting?: (attempt: number, delay: number) => void
+```
+
+Called before each reconnect attempt. `attempt` is the 1-based attempt count. `delay` is the number of milliseconds the client will wait before opening a new WebSocket connection. The backoff is exponential, capped at 30 seconds: `Math.min(2000 * 2^attempt, 30000)`.
+
+```typescript
+onReconnecting: (attempt, delay) => {
+  console.log(`Reconnecting in ${delay}ms (attempt ${attempt})`);
+}
+```
+
+---
+
+### `onRequest`
+
+```typescript
+onRequest?: (info: RequestInfo) => void
+```
+
+Called after each HTTP request is proxied to the local server. Not called for TCP or UDP traffic.
+
+<ParamField path="info.method" type="string">
+  HTTP method of the request, for example `"GET"` or `"POST"`.
+</ParamField>
+
+<ParamField path="info.path" type="string">
+  Request path including query string, for example `"/api/users?page=1"`.
+</ParamField>
+
+<ParamField path="info.statusCode" type="number">
+  HTTP status code returned by the local server. Set to `502` when the local server is unreachable.
+</ParamField>
+
+<ParamField path="info.duration" type="number">
+  Round-trip time in milliseconds from receiving the request to sending the response.
+</ParamField>
+
+<ParamField path="info.error" type="string">
+  Error message string when the local server returned an error or was unreachable. `undefined` on successful requests.
+</ParamField>
+
+```typescript
+onRequest: (info) => {
+  const status = info.error ? `ERR ${info.error}` : info.statusCode;
+  console.log(`${info.method} ${info.path} → ${status} (${info.duration}ms)`);
+}
+```
+
+---
+
+## Client methods
+
+Once constructed, `OutrayClient` exposes four methods:
+
+| Method | Returns | Description |
+|--------|---------|-------------|
+| `start()` | `void` | Open the WebSocket connection and begin tunneling. |
+| `stop()` | `void` | Close the connection, cancel any pending reconnects, and release resources. |
+| `getUrl()` | `string \| null` | Return the currently assigned tunnel URL, or `null` if not yet connected. |
+| `isConnected()` | `boolean` | Return `true` if the WebSocket connection is open. |
+
+```typescript
+client.start();
+
+// Check status at any time
+console.log('Connected:', client.isConnected());
+console.log('URL:', client.getUrl());
+
+// Graceful shutdown
+client.stop();
+```

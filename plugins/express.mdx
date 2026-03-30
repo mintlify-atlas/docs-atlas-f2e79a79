@@ -1,0 +1,342 @@
+---
+title: "Express Plugin"
+description: "Automatically expose your Express dev server to the internet by calling a single function."
+---
+
+The `@outray/express` plugin hooks into `app.listen()` and starts an OutRay tunnel as soon as your server begins accepting connections — including when you use port `0` for a dynamically assigned port.
+
+<Note>
+  The tunnel only activates when `NODE_ENV=development`. It is a no-op otherwise.
+</Note>
+
+## Setup
+
+<Steps>
+  <Step title="Install the package">
+    <CodeGroup>
+
+    ```bash npm
+    npm install @outray/express
+    ```
+
+    ```bash yarn
+    yarn add @outray/express
+    ```
+
+    ```bash pnpm
+    pnpm add @outray/express
+    ```
+
+    </CodeGroup>
+  </Step>
+
+  <Step title="Add the plugin to your app">
+    Call `outray(app)` before `app.listen()`:
+
+    ```javascript index.js
+    import express from 'express'
+    import outray from '@outray/express'
+
+    const app = express()
+
+    outray(app)
+
+    app.listen(3000, () => {
+      console.log('Server running on port 3000')
+    })
+    ```
+  </Step>
+
+  <Step title="Start in development mode">
+    Run your server with `NODE_ENV=development`. The tunnel URL appears in the terminal:
+
+    ```bash
+    Server running on port 3000
+      ➜  Tunnel:  https://abc123.outray.dev
+    ```
+  </Step>
+</Steps>
+
+## How it works
+
+The plugin patches `app.listen()` to intercept the `listening` event on the underlying HTTP server. Once the server is bound to a port — even a dynamically assigned one — the plugin reads the actual port from `server.address()` and opens the tunnel. No polling, no guessing.
+
+## Configuration
+
+Pass options as the second argument to `outray()`:
+
+```javascript index.js
+import express from 'express'
+import outray from '@outray/express'
+
+const app = express()
+
+outray(app, {
+  subdomain: 'my-api',
+  apiKey: process.env.OUTRAY_API_KEY,
+})
+
+app.listen(3000)
+```
+
+### Options
+
+| Option | Type | Default | Description |
+|--------|------|---------|-------------|
+| `subdomain` | `string` | — | Request a specific subdomain. Requires authentication. |
+| `customDomain` | `string` | — | Use a custom domain configured in the OutRay dashboard. |
+| `apiKey` | `string` | `process.env.OUTRAY_API_KEY` | API key for authentication. |
+| `serverUrl` | `string` | `wss://api.outray.dev/` | OutRay server WebSocket URL. Change this only for self-hosted instances. |
+| `enabled` | `boolean` | `process.env.OUTRAY_ENABLED !== "false"` | Enable or disable the tunnel. |
+| `silent` | `boolean` | `false` | Suppress all tunnel status logs. |
+| `local` | `boolean` | `false` | Enable LAN access via mDNS (`.local` domain) for devices on the same network. |
+| `onTunnelReady` | `(url: string) => void` | — | Called when the tunnel is established. |
+| `onLocalReady` | `(info: LocalInfo) => void` | — | Called when LAN access is available. |
+| `onError` | `(error: Error) => void` | — | Called when the tunnel encounters an error. |
+| `onClose` | `() => void` | — | Called when the tunnel connection closes. |
+| `onReconnecting` | `() => void` | — | Called when the tunnel is attempting to reconnect. |
+
+### Environment variables
+
+| Variable | Description |
+|----------|-------------|
+| `NODE_ENV` | The tunnel only starts when this is `development`. |
+| `OUTRAY_API_KEY` | API key for authentication — fallback for the `apiKey` option. |
+| `OUTRAY_SUBDOMAIN` | Subdomain to request — fallback for the `subdomain` option. |
+| `OUTRAY_SERVER_URL` | Server WebSocket URL — fallback for the `serverUrl` option. |
+| `OUTRAY_ENABLED` | Set to `"false"` to disable the tunnel without removing the plugin. |
+
+## Examples
+
+### Custom subdomain
+
+Reserve a consistent URL for your API:
+
+```javascript index.js
+import express from 'express'
+import outray from '@outray/express'
+
+const app = express()
+
+outray(app, {
+  subdomain: 'my-api',
+  apiKey: process.env.OUTRAY_API_KEY,
+})
+
+app.get('/api/health', (req, res) => {
+  res.json({ status: 'ok' })
+})
+
+app.listen(3000)
+```
+
+### Custom domain
+
+Use a domain you've configured in the OutRay dashboard:
+
+```javascript index.js
+import express from 'express'
+import outray from '@outray/express'
+
+const app = express()
+
+outray(app, {
+  customDomain: 'api.example.com',
+  apiKey: process.env.OUTRAY_API_KEY,
+})
+
+app.listen(3000)
+```
+
+### Dynamic port
+
+Works with port `0` — the plugin reads the actual assigned port from `server.address()`:
+
+```javascript index.js
+import express from 'express'
+import outray from '@outray/express'
+
+const app = express()
+
+outray(app)
+
+const server = app.listen(0, () => {
+  const port = server.address().port
+  console.log(`Server running on port ${port}`)
+})
+```
+
+### Callbacks
+
+React to tunnel lifecycle events:
+
+```javascript index.js
+import express from 'express'
+import outray from '@outray/express'
+
+const app = express()
+
+outray(app, {
+  onTunnelReady: (url) => {
+    console.log(`API accessible at: ${url}`)
+  },
+  onError: (error) => {
+    console.error('Tunnel error:', error.message)
+  },
+  onReconnecting: () => {
+    console.log('Connection lost, reconnecting...')
+  },
+})
+
+app.listen(3000)
+```
+
+### Silent mode
+
+Suppress all console output and handle the URL yourself:
+
+```javascript index.js
+import express from 'express'
+import outray from '@outray/express'
+
+const app = express()
+
+outray(app, {
+  silent: true,
+  onTunnelReady: (url) => {
+    // store or forward url as needed
+  },
+})
+
+app.listen(3000)
+```
+
+### Webhook testing
+
+Expose a specific endpoint for receiving webhooks:
+
+```javascript index.js
+import express from 'express'
+import outray from '@outray/express'
+
+const app = express()
+
+outray(app, {
+  subdomain: 'webhook-test',
+  onTunnelReady: (url) => {
+    console.log(`Webhook endpoint: ${url}/webhooks`)
+  },
+})
+
+app.use(express.json())
+
+app.post('/webhooks', (req, res) => {
+  console.log('Received webhook:', req.body)
+  res.json({ received: true })
+})
+
+app.listen(3000)
+```
+
+## TypeScript
+
+The package exports `OutrayPluginOptions` for typed configuration:
+
+```typescript index.ts
+import express, { Application } from 'express'
+import outray, { OutrayPluginOptions } from '@outray/express'
+
+const app: Application = express()
+
+const options: OutrayPluginOptions = {
+  subdomain: 'my-api',
+  apiKey: process.env.OUTRAY_API_KEY,
+  onTunnelReady: (url: string) => {
+    console.log(`Tunnel ready: ${url}`)
+  },
+}
+
+outray(app, options)
+
+app.listen(3000)
+```
+
+The full `OutrayPluginOptions` interface:
+
+```typescript
+interface OutrayPluginOptions {
+  subdomain?: string
+  customDomain?: string
+  apiKey?: string
+  serverUrl?: string
+  enabled?: boolean
+  silent?: boolean
+  local?: boolean
+  onTunnelReady?: (url: string) => void
+  onLocalReady?: (info: {
+    hostname: string
+    ip: string
+    httpUrl?: string
+    httpsUrl?: string
+  }) => void
+  onError?: (error: Error) => void
+  onReconnecting?: () => void
+  onClose?: () => void
+}
+```
+
+## Middleware placement
+
+The plugin does not add any middleware to your request stack. You can call `outray(app)` before or after registering routes and other middleware — it only patches `app.listen()`.
+
+```javascript index.js
+import express from 'express'
+import outray from '@outray/express'
+import cors from 'cors'
+
+const app = express()
+
+outray(app) // can go anywhere before listen()
+
+app.use(cors())
+app.use(express.json())
+
+app.listen(3000)
+```
+
+## Compatibility
+
+- **Express**: 4.x and 5.x
+- **Servers**: TCP ports only — Unix domain sockets are not supported.
+
+## Troubleshooting
+
+**Tunnel not starting**
+- Confirm `NODE_ENV` is set to `development`.
+- Check that `OUTRAY_ENABLED` is not set to `"false"`.
+- Make sure your server is listening on a TCP port, not a Unix socket.
+
+**Not seeing the tunnel URL**
+
+Set `NODE_ENV` before running your server:
+
+```bash
+NODE_ENV=development node app.js
+```
+
+Or add a `dev` script to `package.json`:
+
+```json
+{
+  "scripts": {
+    "dev": "NODE_ENV=development node app.js"
+  }
+}
+```
+
+**Authentication errors**
+- Run `outray login` to authenticate, or set `OUTRAY_API_KEY`.
+
+**Connection issues**
+- The plugin reconnects automatically on connection loss.
+- Confirm the server URL is correct (default: `wss://api.outray.dev/`).

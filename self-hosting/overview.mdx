@@ -1,0 +1,76 @@
+---
+title: "Self-Hosting OutRay"
+description: "Deploy and operate your own OutRay instance on your own infrastructure."
+---
+
+OutRay is fully open source under [AGPL-3.0](https://github.com/akinloluwami/outray/blob/main/LICENSE). You can run every component — the tunnel server, web dashboard, and background jobs — on your own hardware or cloud account.
+
+<Note>
+  OutRay is licensed under **AGPL-3.0-only**. If you distribute a modified version of OutRay (including running it as a network service), you must make the source code of your modifications available under the same license.
+</Note>
+
+## Why self-host?
+
+- **Privacy** — all tunnel traffic stays within your own infrastructure.
+- **Control** — configure port ranges, retention policies, and resource limits to match your environment.
+- **No usage caps** — you set the limits, not a pricing plan.
+- **Open source** — inspect and modify every part of the stack.
+
+## Architecture
+
+A self-hosted OutRay deployment consists of four components:
+
+<CardGroup cols={2}>
+  <Card title="Web dashboard" icon="browser">
+    The React frontend and API server. Handles user accounts, organizations, tunnel management, and analytics queries. Backed by PostgreSQL.
+  </Card>
+  <Card title="Tunnel server" icon="server">
+    Proxies HTTP, TCP, and UDP traffic from public URLs to the connected CLI client. Uses Redis to track active tunnel state.
+  </Card>
+  <Card title="Cron jobs" icon="clock">
+    Background service that snapshots active tunnel counts and performs analytics data cleanup based on per-organization retention policies.
+  </Card>
+  <Card title="CLI" icon="terminal">
+    The `outray` CLI your users install locally. Point it at your self-hosted server with the `--dev` flag or `OUTRAY_SERVER_URL` environment variable.
+  </Card>
+</CardGroup>
+
+## Infrastructure requirements
+
+Before deploying, provision the following:
+
+| Service | Purpose | Minimum version |
+|---|---|---|
+| Node.js | Runs all OutRay applications | 20+ |
+| PostgreSQL | Stores users, organizations, and tunnel records | 14+ |
+| Redis | Tracks live tunnel state and heartbeats | 6+ |
+| TimescaleDB (Tiger Data) | Stores time-series analytics (request events, protocol events) | 2.x |
+
+<Note>
+  TimescaleDB must be a separate database instance from your main PostgreSQL database. OutRay uses `TIMESCALE_URL` and `DATABASE_URL` as distinct connection strings.
+</Note>
+
+## High-level setup
+
+<Steps>
+  <Step title="Clone the repository">
+    Pull the OutRay source from GitHub.
+  </Step>
+  <Step title="Install dependencies">
+    Run `npm install` in the repository root and in each app you plan to run.
+  </Step>
+  <Step title="Configure environment variables">
+    Copy `.env.example` to `.env` in each app directory and fill in your connection strings, secrets, and domain.
+  </Step>
+  <Step title="Run database migrations">
+    Apply the Drizzle schema to PostgreSQL, then initialize the TimescaleDB hypertables using the provided SQL script.
+  </Step>
+  <Step title="Start services">
+    Start the web dashboard, tunnel server, and cron job with your process manager of choice (e.g., PM2, systemd, Docker).
+  </Step>
+  <Step title="Point the CLI at your server">
+    Configure the OutRay CLI to connect to your instance instead of the hosted service.
+  </Step>
+</Steps>
+
+See the [Deployment Guide](/self-hosting/deployment) for the full step-by-step walkthrough.

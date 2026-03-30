@@ -1,0 +1,72 @@
+---
+title: "Custom Domains"
+description: "Use your own domain names for tunnels instead of randomly assigned outray.app subdomains."
+---
+
+By default, OutRay assigns a random subdomain each time you start a tunnel. Custom domains let you use a domain you own — for example, `tunnel.yourcompany.com` — giving you a stable, branded URL that never changes between sessions.
+
+## Add a custom domain
+
+<Steps>
+  <Step title="Open the Domains section">
+    In the OutRay dashboard, navigate to **Domains** in the left sidebar. Click **Add Domain**.
+  </Step>
+  <Step title="Enter your domain">
+    Type the full hostname you want to use (e.g., `tunnel.yourcompany.com`) and confirm.
+  </Step>
+  <Step title="Create a CNAME record">
+    In your DNS provider, create a **CNAME** record for the hostname pointing to:
+
+    ```
+    edge.outray.app
+    ```
+
+    The exact steps vary by provider, but the record should look like this:
+
+    | Type  | Name                | Value            |
+    | ----- | ------------------- | ---------------- |
+    | CNAME | tunnel.yourcompany.com | edge.outray.app |
+
+    <Tip>
+      DNS changes can take a few minutes to a few hours to propagate depending on your provider and TTL settings.
+    </Tip>
+  </Step>
+  <Step title="Verify and wait for TLS">
+    Back in the dashboard, click **Verify** next to your domain. OutRay checks for the CNAME record and automatically provisions a TLS certificate. The domain status changes to **Active** once the certificate is ready.
+  </Step>
+</Steps>
+
+## Use a custom domain in the CLI
+
+Pass the `--domain` flag when starting a tunnel:
+
+```bash
+outray 3000 --domain tunnel.yourcompany.com
+```
+
+The tunnel is immediately reachable at `https://tunnel.yourcompany.com`.
+
+## Use a custom domain in config.toml
+
+To make the domain permanent for a tunnel, add it to your `outray/config.toml`:
+
+```toml
+[tunnel.web]
+protocol = "http"
+local_port = 3000
+custom_domain = "tunnel.yourcompany.com"
+```
+
+Then start your tunnels as usual:
+
+```bash
+outray start
+```
+
+<Note>
+  Custom domains are scoped to the organization that verified them. All members of the organization can use the domain with their own tunnels.
+</Note>
+
+## Removing a custom domain
+
+To remove a domain, open **Domains** in the dashboard, click the menu on the domain card, and select **Delete**. The domain is released immediately and the TLS certificate is revoked.

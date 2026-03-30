@@ -1,0 +1,378 @@
+---
+title: "CLI Reference"
+description: "Complete reference for all OutRay CLI commands, arguments, and flags."
+---
+
+The OutRay CLI exposes tunnels from your local machine to the internet. Install it with:
+
+```bash
+npm install -g outray
+```
+
+---
+
+## Global flags
+
+These flags are available on every command.
+
+| Flag | Alias | Description |
+|------|-------|-------------|
+| `--version` | `-v` | Print the installed CLI version and exit. |
+| `--help` | `-h` | Print usage information and exit. |
+| `--dev` | | Connect to the local development server instead of production. |
+
+---
+
+## `outray login`
+
+Authenticate the CLI by opening a browser window to the OutRay dashboard.
+
+```bash
+outray login
+```
+
+After you complete the OAuth flow the CLI stores your session token and an org-scoped token locally. Subsequent commands use these tokens automatically; they are silently refreshed when they expire.
+
+---
+
+## `outray logout`
+
+Clear the locally stored authentication credentials.
+
+```bash
+outray logout
+```
+
+---
+
+## `outray whoami`
+
+Show the currently authenticated user and the active organization.
+
+```bash
+outray whoami
+```
+
+**Example output**
+
+```
+Authentication Status
+
+Active Organization:
+  Acme Inc (acme-inc)
+
+Role: owner
+```
+
+---
+
+## `outray switch`
+
+Switch the active organization. If you belong to more than one organization you can either select interactively or pass the organization slug directly.
+
+```bash
+# Interactive prompt
+outray switch
+
+# Switch directly by slug
+outray switch acme-inc
+```
+
+**Arguments**
+
+| Argument | Type | Required | Description |
+|----------|------|----------|-------------|
+| `[org]` | string | No | Slug of the organization to switch to. Omit to select interactively. |
+
+---
+
+## `outray <port>`
+
+Shorthand for starting an HTTP tunnel. Equivalent to `outray http <port>`.
+
+```bash
+outray 3000
+```
+
+**Arguments**
+
+| Argument | Type | Required | Description |
+|----------|------|----------|-------------|
+| `port` | number | Yes | Local port to expose (1–65535). |
+
+**Flags**
+
+<ParamField path="--subdomain" type="string">
+  Request a specific subdomain for the tunnel URL. Requires authentication.
+
+  ```bash
+  outray 3000 --subdomain my-app
+  ```
+</ParamField>
+
+<ParamField path="--domain" type="string">
+  Use a custom domain instead of a generated subdomain. The domain must be configured in the OutRay dashboard first.
+
+  ```bash
+  outray 3000 --domain app.example.com
+  ```
+</ParamField>
+
+<ParamField path="--org" type="string">
+  Run the tunnel under a specific organization for this invocation only. Does not change your active organization.
+
+  ```bash
+  outray 3000 --org acme-inc
+  ```
+</ParamField>
+
+<ParamField path="--password" type="string">
+  Protect the tunnel with HTTP Basic Auth. Visitors must provide this password to access the tunnel.
+
+  ```bash
+  outray 3000 --password s3cr3t
+  ```
+</ParamField>
+
+<ParamField path="--key" type="string">
+  Override the authentication token for this invocation. Useful for CI or scripted environments.
+
+  ```bash
+  outray 3000 --key <org-token>
+  ```
+</ParamField>
+
+<ParamField path="--no-logs" type="boolean" default="false">
+  Suppress per-request log lines in the terminal.
+
+  ```bash
+  outray 3000 --no-logs
+  ```
+</ParamField>
+
+<ParamField path="--local" type="boolean" default="false">
+  Also advertise the service on the local network via mDNS so devices on the same LAN can reach it at `<subdomain>.local`.
+
+  ```bash
+  outray 3000 --local
+  ```
+</ParamField>
+
+<ParamField path="--local-only" type="boolean" default="false">
+  Start a LAN-only server with mDNS advertisement and no remote tunnel. No authentication is required.
+
+  ```bash
+  outray 3000 --local-only
+  ```
+</ParamField>
+
+---
+
+## `outray http`
+
+Start an HTTP tunnel. Identical to `outray <port>` but makes the protocol explicit.
+
+```bash
+outray http <port> [flags]
+```
+
+**Arguments**
+
+| Argument | Type | Required | Description |
+|----------|------|----------|-------------|
+| `port` | number | Yes | Local port to expose (1–65535). |
+
+Accepts the same flags as [`outray <port>`](#outray-port).
+
+**Example**
+
+```bash
+outray http 8080 --subdomain staging --no-logs
+```
+
+---
+
+## `outray tcp`
+
+Expose a raw TCP service to the internet. The server assigns a public port in the range 20000–30000.
+
+```bash
+outray tcp <port> [flags]
+```
+
+**Arguments**
+
+| Argument | Type | Required | Description |
+|----------|------|----------|-------------|
+| `port` | number | Yes | Local TCP port to proxy (1–65535). |
+
+**Flags**
+
+<ParamField path="--remote-port" type="number">
+  Request a specific public port. If the port is already in use the server assigns another.
+
+  ```bash
+  outray tcp 5432 --remote-port 20432
+  ```
+</ParamField>
+
+<ParamField path="--org" type="string">
+  Run the tunnel under a specific organization for this invocation only.
+</ParamField>
+
+<ParamField path="--key" type="string">
+  Override the authentication token for this invocation.
+</ParamField>
+
+<ParamField path="--no-logs" type="boolean" default="false">
+  Suppress per-connection log lines.
+</ParamField>
+
+**Example**
+
+```bash
+# Expose a local PostgreSQL instance
+outray tcp 5432 --remote-port 20000
+```
+
+---
+
+## `outray udp`
+
+Expose a UDP service to the internet. The server assigns a public port in the range 30001–40000.
+
+```bash
+outray udp <port> [flags]
+```
+
+**Arguments**
+
+| Argument | Type | Required | Description |
+|----------|------|----------|-------------|
+| `port` | number | Yes | Local UDP port to proxy (1–65535). |
+
+**Flags**
+
+<ParamField path="--remote-port" type="number">
+  Request a specific public UDP port. If the port is already in use the server assigns another.
+
+  ```bash
+  outray udp 514 --remote-port 1514
+  ```
+</ParamField>
+
+<ParamField path="--org" type="string">
+  Run the tunnel under a specific organization for this invocation only.
+</ParamField>
+
+<ParamField path="--key" type="string">
+  Override the authentication token for this invocation.
+</ParamField>
+
+<ParamField path="--no-logs" type="boolean" default="false">
+  Suppress per-packet log lines.
+</ParamField>
+
+**Example**
+
+```bash
+# Expose a game server
+outray udp 27015 --remote-port 30000
+```
+
+---
+
+## `outray start`
+
+Start all tunnels defined in a TOML configuration file. This is the recommended way to run multiple tunnels in development or CI.
+
+```bash
+outray start [flags]
+```
+
+**Flags**
+
+<ParamField path="--config" type="string" default="outray/config.toml">
+  Path to the TOML configuration file, relative to the current working directory.
+
+  ```bash
+  outray start --config ./config/tunnels.toml
+  ```
+</ParamField>
+
+**Example**
+
+```bash
+# Start all tunnels defined in outray/config.toml
+outray start
+
+# Start from a custom path
+outray start --config ./infra/outray.toml
+```
+
+<Note>
+  Each tunnel in the config file starts concurrently. The command runs until you press `Ctrl+C`, which gracefully stops all tunnels.
+</Note>
+
+---
+
+## `outray validate-config`
+
+Validate a TOML configuration file without starting any tunnels. Prints a summary of every tunnel found and any validation errors.
+
+```bash
+outray validate-config [flags]
+```
+
+Alias: `outray validate`
+
+**Flags**
+
+<ParamField path="--config" type="string" default="outray/config.toml">
+  Path to the TOML configuration file to validate.
+</ParamField>
+
+**Example**
+
+```bash
+outray validate-config
+
+# ✓ Config file is valid
+#
+# Found 3 tunnel(s):
+#
+#   [web]
+#     Protocol: http
+#     Local: localhost:3000
+#     Subdomain: my-app
+#
+#   [postgres]
+#     Protocol: tcp
+#     Local: localhost:5432
+#     Remote Port: 20000
+```
+
+---
+
+## `outray version`
+
+Print the installed CLI version.
+
+```bash
+outray version
+# outray version 1.2.3
+```
+
+Alias: `outray -v`, `outray --version`
+
+---
+
+## `outray help`
+
+Print the full usage summary.
+
+```bash
+outray help
+```
+
+Alias: `outray -h`, `outray --help`
